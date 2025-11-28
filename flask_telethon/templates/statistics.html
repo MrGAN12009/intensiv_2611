@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Статистика - Telethon Manager{% endblock %}
+
+{% block header %}Статистика сообщений{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>{{ total }}</h3>
+        <p>Всего сообщений</p>
+    </div>
+    
+    <div class="stat-card" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+        <h3>{{ analyzed }}</h3>
+        <p>Проанализировано</p>
+    </div>
+    
+    <div class="stat-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+        <h3>{{ unanalyzed }}</h3>
+        <p>Непроанализировано</p>
+    </div>
+</div>
+
+<div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 5px;">
+    <h3>Информация</h3>
+    <p style="margin-top: 10px;">
+        Сообщения собираются из выбранных чатов и каналов в реальном времени.
+        Используйте Telegram бота для генерации выжимок по непроанализированным сообщениям.
+    </p>
+</div>
+{% endblock %}
+

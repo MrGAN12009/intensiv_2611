@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Вход - Telethon Manager{% endblock %}
+
+{% block header %}Вход в систему{% endblock %}
+
+{% block content %}
+<form method="POST">
+    <div class="form-group">
+        <label for="api_id">API ID *</label>
+        <input type="number" id="api_id" name="api_id" value="{{ api_id or '' }}" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="api_hash">API Hash *</label>
+        <input type="text" id="api_hash" name="api_hash" value="{{ api_hash or '' }}" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="phone">Номер телефона (с +) *</label>
+        <input type="tel" id="phone" name="phone" value="{{ phone or '' }}" placeholder="+79991234567" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="session_name">Имя сессии</label>
+        <input type="text" id="session_name" name="session_name" value="{{ session_name or 'telethon_session' }}">
+    </div>
+    
+    {% if need_code %}
+    <div class="form-group">
+        <label for="code">Код подтверждения из Telegram *</label>
+        <input type="text" id="code" name="code" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="password">Пароль 2FA (если требуется)</label>
+        <input type="password" id="password" name="password">
+    </div>
+    {% endif %}
+    
+    <button type="submit" class="btn">{% if need_code %}Подтвердить{% else %}Войти{% endif %}</button>
+</form>
+
+<div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 5px;">
+    <h3>Как получить API ID и API Hash:</h3>
+    <ol style="margin-left: 20px; margin-top: 10px;">
+        <li>Перейдите на <a href="https://my.telegram.org" target="_blank">my.telegram.org</a></li>
+        <li>Войдите в свой аккаунт Telegram</li>
+        <li>Перейдите в раздел "API development tools"</li>
+        <li>Создайте новое приложение и получите API ID и API Hash</li>
+    </ol>
+</div>
+{% endblock %}
+

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Управление чатами - Telethon Manager{% endblock %}
+
+{% block header %}Выбор чатов для прослушивания{% endblock %}
+
+{% block content %}
+<p>Выберите чаты и каналы, из которых нужно собирать сообщения:</p>
+
+<div style="margin-bottom: 20px;">
+    <a href="{{ url_for('add_channel') }}" class="btn" style="text-decoration: none; display: inline-block;">
+        ➕ Добавить канал по ссылке
+    </a>
+</div>
+
+<form method="POST">
+    <ul class="chats-list">
+        {% for chat_id, chat_title, is_active in chats %}
+        <li class="chat-item">
+            <label>
+                <input type="checkbox" name="active_chats" value="{{ chat_id }}" {% if is_active %}checked{% endif %}>
+                <span class="chat-title">{{ chat_title }}</span>
+                <span class="chat-type">(ID: {{ chat_id }})</span>
+            </label>
+        </li>
+        {% endfor %}
+    </ul>
+    
+    {% if chats %}
+    <button type="submit" class="btn">Сохранить настройки</button>
+    {% else %}
+    <p style="color: #6c757d; margin-top: 20px;">Чаты не найдены. Убедитесь, что вы успешно подключились к Telegram.</p>
+    {% endif %}
+</form>
+{% endblock %}
+
