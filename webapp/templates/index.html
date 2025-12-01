@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Telegram Manager{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h2>📊 Панель управления</h2>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">💬</div>
+            <div class="stat-info">
+                <h3>{{ stats.total_messages }}</h3>
+                <p>Всего сообщений</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">✅</div>
+            <div class="stat-info">
+                <h3>{{ stats.analyzed_messages }}</h3>
+                <p>Проанализировано</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">📝</div>
+            <div class="stat-info">
+                <h3>{{ stats.unanalyzed_messages }}</h3>
+                <p>Ожидают анализа</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">📢</div>
+            <div class="stat-info">
+                <h3>{{ stats.total_channels }}</h3>
+                <p>Всего каналов</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">🔔</div>
+            <div class="stat-info">
+                <h3>{{ stats.enabled_channels }}</h3>
+                <p>Активных каналов</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">⏰</div>
+            <div class="stat-info">
+                <h3>{{ stats.total_schedules }}</h3>
+                <p>Расписаний</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="quick-actions">
+        <h3>Быстрые действия</h3>
+        <div class="action-buttons">
+            <a href="{{ url_for('channels') }}" class="btn btn-primary">Управление каналами</a>
+            <a href="{{ url_for('notifications') }}" class="btn btn-primary">Настройка уведомлений</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

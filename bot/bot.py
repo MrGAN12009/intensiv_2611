@@ -3,24 +3,36 @@
 """
 
 import telebot
-from telebot import types
 import os
 import logging
+import sys
+from pathlib import Path
 from typing import Optional, Dict
 from dotenv import load_dotenv
 
-from db import Database
-from gigachat_client import GigaChatClient
+# Добавляем текущую директорию в путь для импортов
+sys.path.insert(0, str(Path(__file__).parent))
+
+try:
+    from .db import Database
+    from .gigachat_client import GigaChatClient
+except ImportError:
+    # Если относительные импорты не работают (прямой запуск)
+    from db import Database
+    from gigachat_client import GigaChatClient
 
 # Загрузка переменных окружения
 load_dotenv()
 
 # Настройка логирования
+log_dir = Path(__file__).parent
+log_file = log_dir / 'bot.log'
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('bot.log', encoding='utf-8'),
+        logging.FileHandler(log_file, encoding='utf-8'),
         logging.StreamHandler()
     ]
 )
@@ -37,21 +49,10 @@ bot = telebot.TeleBot(BOT_TOKEN)
 # Глобальные переменные
 db = Database()
 
-# URL Mini App (будет установлен через переменную окружения или по умолчанию)
-MINIAPP_URL = os.getenv("MINIAPP_URL", "https://your-ngrok-url.ngrok-free.app")
-
 # Инициализация GigaChat клиента из .env
-gigachat_client = None
 try:
     gigachat_client = GigaChatClient()
-    # Проверяем подключение, получая токен
-    try:
-        token = gigachat_client.get_access_token()
-        logger.info("GigaChat клиент успешно подключен и готов к работе")
-    except Exception as token_error:
-        logger.warning(f"Не удалось получить токен GigaChat: {token_error}")
-        logger.warning("GigaChat клиент инициализирован, но подключение не установлено")
-        gigachat_client = None
+    logger.info("GigaChat клиент успешно инициализирован из .env")
 except Exception as e:
     logger.warning(f"Не удалось инициализировать GigaChat клиент: {e}")
     logger.warning("Используйте /setup_gigachat для настройки вручную")
@@ -71,18 +72,9 @@ def start_command(message):
         "/status - Проверить статус системы\n"
         "/summ - Получить выжимку по новым сообщениям\n"
         "/help - Показать справку\n\n"
-        "ℹ️ Telethon управляется через веб-интерфейс Flask"
+        "ℹ️ Telethon запускается отдельным скриптом (telethon/main.py)"
     )
-    
-    # Создаем клавиатуру с кнопкой Mini App
-    keyboard = types.InlineKeyboardMarkup()
-    web_app_button = types.InlineKeyboardButton(
-        text="📊 Открыть статистику",
-        web_app=types.WebAppInfo(url=MINIAPP_URL)
-    )
-    keyboard.add(web_app_button)
-    
-    bot.reply_to(message, welcome_text, reply_markup=keyboard)
+    bot.reply_to(message, welcome_text)
     logger.info(f"Пользователь {message.from_user.id} запустил бота")
 
 
@@ -100,7 +92,8 @@ def help_command(message):
         "   - Количество сообщений в базе\n\n"
         "/summ - Генерирует краткую выжимку по новым\n"
         "   непроанализированным сообщениям из базы данных\n\n"
-        "ℹ️ Telethon управляется через веб-интерфейс Flask"
+        "ℹ️ Telethon запускается отдельным скриптом:\n"
+        "   python telethon/main.py"
     )
     bot.reply_to(message, help_text)
 
@@ -122,15 +115,7 @@ def setup_gigachat_command(message):
 @bot.message_handler(commands=['status'])
 def status_command(message):
     """Обработчик команды /status."""
-    if gigachat_client:
-        # Проверяем реальное подключение
-        try:
-            token = gigachat_client.get_access_token()
-            gigachat_status = "✅ Подключен и готов к работе"
-        except Exception as e:
-            gigachat_status = f"⚠️ Настроен, но не подключен: {str(e)[:50]}"
-    else:
-        gigachat_status = "❌ Не настроен"
+    gigachat_status = "✅ Настроен" if gigachat_client else "❌ Не настроен"
     
     total_messages = db.get_message_count()
     unanalyzed_messages = db.get_message_count(analyzed=False)
@@ -142,7 +127,7 @@ def status_command(message):
         f"Всего сообщений: {total_messages}\n"
         f"Непроанализированных: {unanalyzed_messages}\n"
         f"Проанализированных: {analyzed_messages}\n\n"
-        "ℹ️ Telethon управляется через веб-интерфейс Flask"
+        "ℹ️ Telethon запускается отдельным скриптом"
     )
     
     bot.reply_to(message, status_text)
@@ -228,22 +213,10 @@ def handle_message(message):
     
     elif step == 'gigachat_client_secret':
         data['client_secret'] = text
-        try:
-            global gigachat_client
-            gigachat_client = GigaChatClient(data['client_id'], data['client_secret'])
-            # Проверяем подключение
-            try:
-                token = gigachat_client.get_access_token()
-                del user_states[user_id]
-                bot.reply_to(message, "✅ GigaChat настроен и подключен успешно! Теперь можно использовать /summ для генерации выжимок.")
-                logger.info(f"GigaChat настроен и подключен пользователем {user_id}")
-            except Exception as token_error:
-                del user_states[user_id]
-                bot.reply_to(message, f"⚠️ GigaChat настроен, но не удалось подключиться: {str(token_error)}\nПроверьте правильность CLIENT_ID и CLIENT_SECRET.")
-                logger.error(f"Ошибка подключения к GigaChat: {token_error}")
-        except Exception as e:
-            bot.reply_to(message, f"❌ Ошибка при настройке GigaChat: {str(e)}")
-            logger.error(f"Ошибка при настройке GigaChat: {e}")
+        gigachat_client = GigaChatClient(data['client_id'], data['client_secret'])
+        del user_states[user_id]
+        bot.reply_to(message, "✅ GigaChat настроен успешно! Теперь можно использовать /summ для генерации выжимок.")
+        logger.info(f"GigaChat настроен пользователем {user_id}")
 
 
 def main():
@@ -253,17 +226,8 @@ def main():
         print("ЗАПУСК TELEGRAM BOT")
         print("="*60)
         
-        # Проверяем подключение к GigaChat
         if gigachat_client:
-            try:
-                # Пытаемся получить токен для проверки подключения
-                token = gigachat_client.get_access_token()
-                print("✅ GigaChat клиент подключен и готов к работе")
-                logger.info("GigaChat клиент успешно подключен при запуске")
-            except Exception as e:
-                print(f"⚠️ GigaChat клиент инициализирован, но подключение не установлено: {e}")
-                print("   Используйте /setup_gigachat для повторной настройки")
-                logger.warning(f"GigaChat клиент не смог подключиться: {e}")
+            print("✅ GigaChat клиент готов к работе")
         else:
             print("⚠️ GigaChat не настроен. Используйте /setup_gigachat для настройки")
             print("   Или добавьте CLIENT_ID и CLIENT_SECRET в .env файл")
@@ -271,7 +235,7 @@ def main():
         print("\n" + "="*60)
         print("БОТ ЗАПУЩЕН")
         print("="*60)
-        print("ℹ️ Telethon управляется через веб-интерфейс Flask")
+        print("ℹ️ Telethon запускается отдельным скриптом: python telethon/main.py")
         print("Нажмите Ctrl+C для остановки.\n")
         
         logger.info("Запуск бота...")

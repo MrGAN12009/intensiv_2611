@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Каналы - Telegram Manager{% endblock %}
+
+{% block content %}
+<div class="channels-page">
+    <div class="page-header">
+        <h2>📢 Управление каналами</h2>
+        <button class="btn btn-primary" id="addChannelBtn">➕ Добавить канал</button>
+    </div>
+    
+    <div class="info-box">
+        <p>Здесь вы можете настроить, из каких каналов нужно анализировать сообщения, а из каких нет. Добавьте каналы вручную, указав их ID и название.</p>
+    </div>
+    
+    <div class="modal" id="addChannelModal">
+        <div class="modal-content">
+            <span class="close" id="closeModal">&times;</span>
+            <h3>Добавить канал</h3>
+            <form id="channelForm">
+                <div class="form-group">
+                    <label for="chatId">Chat ID:</label>
+                    <input type="number" id="chatId" name="chat_id" required placeholder="Например: -1001234567890">
+                    <small>ID канала/чата (можно получить у бота @userinfobot)</small>
+                </div>
+                <div class="form-group">
+                    <label for="chatTitle">Название канала:</label>
+                    <input type="text" id="chatTitle" name="chat_title" required placeholder="Например: Мой канал">
+                    <small>Название канала для отображения</small>
+                </div>
+                <div class="form-group">
+                    <label for="chatUsername">Username (опционально):</label>
+                    <input type="text" id="chatUsername" name="chat_username" placeholder="@channel_username">
+                    <small>Username канала без @ (опционально)</small>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="enabled" name="enabled" checked>
+                        Включен для анализа
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelBtn">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div class="loading" id="loading" style="display: none;">
+        <div class="spinner"></div>
+        <p>Загрузка...</p>
+    </div>
+    
+    <div class="channels-list" id="channelsList">
+        {% if channels and channels|length > 0 %}
+            {% for channel in channels %}
+            <div class="channel-card {{ 'enabled' if channel.enabled else 'disabled' }}">
+                <div class="channel-info">
+                    <h3>{{ channel.chat_title }}</h3>
+                    <p class="channel-meta">
+                        ID: {{ channel.chat_id }}
+                        {% if channel.chat_username %}| @{{ channel.chat_username }}{% endif %}
+                    </p>
+                </div>
+                <div class="channel-actions">
+                    <label class="toggle-switch">
+                        <input type="checkbox" {% if channel.enabled %}checked{% endif %} 
+                               onchange="toggleChannel({{ channel.chat_id }}, {{ 'true' if channel.enabled else 'false' }})">
+                        <span class="slider"></span>
+                    </label>
+                    <span class="status-text">{{ 'Включен' if channel.enabled else 'Выключен' }}</span>
+                    <button class="btn btn-small btn-danger" onclick="deleteChannel({{ channel.chat_id }})">
+                        🗑️ Удалить
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state"><p>Каналы не найдены. Добавьте канал для начала работы.</p></div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Загрузка каналов при загрузке страницы (для обновления после изменений)
+    document.addEventListener('DOMContentLoaded', function() {
+        // Проверяем, есть ли уже каналы на странице
+        const container = document.getElementById('channelsList');
+        const hasChannels = container.querySelector('.channel-card');
+        
+        console.log('Страница загружена. Есть каналы на странице:', !!hasChannels);
+        console.log('Содержимое контейнера:', container.innerHTML.substring(0, 200));
+        
+        // Если каналов нет, загружаем через API (на случай если они были добавлены в другом окне)
+        if (!hasChannels) {
+            console.log('Каналов не найдено, загружаем через API...');
+            loadChannels();
+        } else {
+            console.log('Каналы уже отрисованы из Flask, пропускаем загрузку через API');
+        }
+        
+        const modal = document.getElementById('addChannelModal');
+        const btn = document.getElementById('addChannelBtn');
+        const closeBtn = document.getElementById('closeModal');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const form = document.getElementById('channelForm');
+        
+        btn.onclick = () => modal.style.display = 'block';
+        closeBtn.onclick = () => modal.style.display = 'none';
+        cancelBtn.onclick = () => modal.style.display = 'none';
+        
+        window.onclick = (event) => {
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        };
+        
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            addChannel();
+        });
+    });
+    
+    function loadChannels() {
+        console.log('Загрузка каналов через API...');
+        fetch('/api/channels')
+            .then(response => {
+                console.log('Ответ получен:', response.status);
+                return response.json();
+            })
+            .then(data => {
+                console.log('Данные каналов:', data);
+                if (data.success) {
+                    console.log('Найдено каналов:', data.channels.length);
+                    renderChannels(data.channels);
+                } else {
+                    console.error('Ошибка API:', data.error);
+                    showError('Ошибка при загрузке каналов: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка при загрузке:', error);
+                showError('Ошибка при загрузке каналов: ' + error);
+            });
+    }
+    
+    function addChannel() {
+        const chatId = document.getElementById('chatId').value;
+        const chatTitle = document.getElementById('chatTitle').value;
+        const chatUsername = document.getElementById('chatUsername').value;
+        const enabled = document.getElementById('enabled').checked;
+        
+        fetch('/api/channels', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                chat_id: parseInt(chatId),
+                chat_title: chatTitle,
+                chat_username: chatUsername || null,
+                enabled: enabled
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('addChannelModal').style.display = 'none';
+                document.getElementById('channelForm').reset();
+                loadChannels();
+                showSuccess('Канал добавлен успешно');
+            } else {
+                showError('Ошибка при добавлении: ' + data.error);
+            }
+        })
+        .catch(error => {
+            showError('Ошибка при добавлении: ' + error);
+        });
+    }
+    
+    function toggleChannel(chatId, enabled) {
+        fetch(`/api/channels/${chatId}/toggle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: !enabled })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadChannels();
+                showSuccess('Статус канала обновлен');
+            } else {
+                showError('Ошибка при обновлении: ' + data.error);
+            }
+        })
+        .catch(error => {
+            showError('Ошибка при обновлении: ' + error);
+        });
+    }
+    
+    function deleteChannel(chatId) {
+        if (!confirm('Вы уверены, что хотите удалить этот канал?')) {
+            return;
+        }
+        
+        fetch(`/api/channels/${chatId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadChannels();
+                showSuccess('Канал удален');
+            } else {
+                showError('Ошибка при удалении: ' + data.error);
+            }
+        })
+        .catch(error => {
+            showError('Ошибка при удалении: ' + error);
+        });
+    }
+    
+    function renderChannels(channels) {
+        const container = document.getElementById('channelsList');
+        
+        if (!channels || channels.length === 0) {
+            // Показываем сообщение только если контейнер пустой или содержит только empty-state
+            const existingContent = container.innerHTML.trim();
+            if (!existingContent || existingContent.includes('empty-state')) {
+                container.innerHTML = '<div class="empty-state"><p>Каналы не найдены. Добавьте канал для начала работы.</p></div>';
+            }
+            return;
+        }
+        
+        container.innerHTML = channels.map(channel => `
+            <div class="channel-card ${channel.enabled ? 'enabled' : 'disabled'}">
+                <div class="channel-info">
+                    <h3>${escapeHtml(channel.chat_title)}</h3>
+                    <p class="channel-meta">
+                        ID: ${channel.chat_id}
+                        ${channel.chat_username ? `| @${channel.chat_username}` : ''}
+                    </p>
+                </div>
+                <div class="channel-actions">
+                    <label class="toggle-switch">
+                        <input type="checkbox" ${channel.enabled ? 'checked' : ''} 
+                               onchange="toggleChannel(${channel.chat_id}, ${channel.enabled})">
+                        <span class="slider"></span>
+                    </label>
+                    <span class="status-text">${channel.enabled ? 'Включен' : 'Выключен'}</span>
+                    <button class="btn btn-small btn-danger" onclick="deleteChannel(${channel.chat_id})">
+                        🗑️ Удалить
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    function showSuccess(message) {
+        alert('✅ ' + message);
+    }
+    
+    function showError(message) {
+        alert('❌ Ошибка: ' + message);
+    }
+</script>
+{% endblock %}

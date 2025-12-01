@@ -1,110 +1,116 @@
-# Telegram Mini App - Статистика сообщений
+# Telegram Mini App - Просмотр непроанализированных сообщений
 
-Простое веб-приложение для отображения статистики по сообщениям из базы данных Telegram Messages Manager.
+Telegram Mini App для просмотра и управления непроанализированными сообщениями из базы данных.
 
 ## Описание
 
-Этот Mini App показывает:
-- Общее количество сообщений
-- Количество проанализированных сообщений
-- Количество непроанализированных сообщений
-- Количество активных чатов
-- Последние 10 сообщений
+Это веб-приложение, которое работает внутри Telegram как Mini App и позволяет:
+- Просматривать список непроанализированных сообщений
+- Отмечать сообщения как проанализированные
+- Видеть статистику по сообщениям
+- Загружать сообщения порциями (пагинация)
 
 ## Установка
 
 1. Установите зависимости:
 ```bash
-pip install -r requirements.txt
+pip install -r miniapp/requirements.txt
 ```
 
-## Запуск локально
+2. Настройте переменные окружения в `.env`:
+```
+MINIAPP_PORT=5001
+FLASK_SECRET_KEY=your_secret_key
+```
+
+## Запуск
 
 ```bash
-python app.py
+python miniapp/app.py
 ```
 
-Приложение будет доступно по адресу: `http://127.0.0.1:5001`
+Приложение будет доступно по адресу: http://localhost:5001
 
-## Запуск через ngrok для Telegram Mini App
+## Настройка в Telegram Bot
 
-### Шаг 1: Установите ngrok
+### Вариант 1: Использование ngrok (для локальной разработки)
 
-Скачайте ngrok с официального сайта: https://ngrok.com/download
+1. **Запустите Mini App с ngrok:**
+   ```bash
+   # Windows
+   start_with_ngrok.bat
+   
+   # Linux/Mac
+   ./start_with_ngrok.sh
+   ```
 
-Или через пакетный менеджер:
-- Windows (Chocolatey): `choco install ngrok`
-- macOS (Homebrew): `brew install ngrok`
-- Linux: скачайте с сайта или используйте snap: `snap install ngrok`
+2. **Скопируйте HTTPS URL из ngrok** (например: `https://abc123.ngrok-free.app`)
 
-### Шаг 2: Зарегистрируйтесь на ngrok
+3. **Добавьте кнопку в бота:**
+   ```python
+   from telebot import types
+   
+   keyboard = types.InlineKeyboardMarkup()
+   keyboard.add(types.InlineKeyboardButton(
+       text="📋 Просмотр сообщений",
+       web_app=types.WebAppInfo(url="https://YOUR_NGROK_URL.ngrok-free.app")
+   ))
+   ```
 
-1. Зарегистрируйтесь на https://dashboard.ngrok.com/signup
-2. Получите authtoken на странице: https://dashboard.ngrok.com/get-started/your-authtoken
-3. Выполните команду:
-```bash
-ngrok config add-authtoken YOUR_AUTHTOKEN
-```
-
-### Шаг 3: Запустите Flask приложение
-
-В одной консоли:
-```bash
-cd miniapp
-python app.py
-```
-
-### Шаг 4: Запустите ngrok
-
-В другой консоли:
-```bash
-ngrok http 5001
-```
-
-Вы увидите что-то вроде:
-```
-Forwarding    https://abc123.ngrok-free.app -> http://localhost:5001
-```
-
-### Шаг 5: Настройте бота в Telegram
+### Вариант 2: Через @BotFather (Menu Button)
 
 1. Откройте @BotFather в Telegram
-2. Отправьте команду `/newapp`
+2. Отправьте `/mybots`
 3. Выберите вашего бота
-4. Введите название Mini App (например: "Messages Statistics")
-5. Введите описание (например: "Статистика по сообщениям")
-6. Загрузите иконку (опционально)
-7. Введите URL вашего ngrok туннеля: `https://abc123.ngrok-free.app`
-8. Сохраните
+4. Выберите "Bot Settings" → "Menu Button"
+5. Выберите "Configure menu button"
+6. Отправьте текст кнопки (например: "Просмотр сообщений")
+7. Отправьте URL: `https://YOUR_NGROK_URL.ngrok-free.app`
 
-### Шаг 6: Откройте Mini App
+### Вариант 3: Деплой на сервер
 
-В Telegram найдите вашего бота и нажмите на кнопку "Open Mini App" или используйте команду `/start` и нажмите на кнопку в меню бота.
+Для продакшена задеплойте приложение на сервер с HTTPS и используйте постоянный URL.
 
-## Важные замечания
+**Подробная инструкция:** См. [NGROK_SETUP.md](NGROK_SETUP.md) или [QUICKSTART.md](QUICKSTART.md)
 
-1. **HTTPS обязателен**: Telegram Mini App требует HTTPS, поэтому ngrok необходим
-2. **Бесплатный ngrok**: Бесплатная версия ngrok дает случайный URL при каждом запуске. Для постоянного URL нужна платная подписка
-3. **Автозапуск ngrok**: Для постоянной работы можно использовать ngrok с фиксированным доменом (платная подписка) или настроить автозапуск через systemd/supervisor
-4. **Безопасность**: В продакшене используйте переменные окружения для конфигурации и добавьте аутентификацию
+## API Endpoints
 
-## Структура проекта
+- `GET /api/messages/unanalyzed` - Получить непроанализированные сообщения
+  - Параметры: `limit` (по умолчанию 50), `offset` (по умолчанию 0)
+  
+- `POST /api/messages/<message_id>/mark-analyzed` - Отметить сообщение как проанализированное
+
+- `GET /api/stats` - Получить статистику по сообщениям
+
+## База данных
+
+Mini App использует ту же базу данных, что и другие модули:
+- `telethon/telegram_messages.db`
+- Читает из таблицы `messages`
+- Обновляет поле `analyzed`
+
+## Особенности
+
+- ✅ Интеграция с Telegram WebApp API
+- ✅ Адаптивный дизайн для мобильных устройств
+- ✅ Поддержка темной темы Telegram
+- ✅ Пагинация сообщений
+- ✅ Массовая отметка сообщений
+- ✅ Автоматическое обновление статистики
+
+## Структура
 
 ```
 miniapp/
 ├── app.py              # Flask приложение
-├── templates/
-│   └── index.html      # HTML шаблон со статистикой
-├── requirements.txt     # Зависимости Python
-└── README.md           # Документация
+├── templates/          # HTML шаблоны
+│   └── index.html
+├── static/            # Статические файлы
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── app.js
+├── requirements.txt   # Зависимости
+└── README.md          # Документация
 ```
-
-## API Endpoints
-
-- `GET /` - Главная страница со статистикой
-- `GET /api/stats` - JSON API для получения статистики
-
-## Использование в коде
-
-Mini App автоматически определяет, запущен ли он внутри Telegram, и использует Telegram WebApp API для улучшения UX.
 

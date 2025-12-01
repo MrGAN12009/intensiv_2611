@@ -1,12 +1,15 @@
 """
 Модуль для работы с локальной базой данных SQLite.
 Хранит сообщения из Telegram чатов с отслеживанием анализа.
+Использует базу данных из директории telethon.
 """
 
 import sqlite3
 import logging
+import os
 from datetime import datetime
 from typing import Optional, List, Tuple
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -14,21 +17,22 @@ logger = logging.getLogger(__name__)
 class Database:
     """Класс для работы с базой данных SQLite."""
     
-    def __init__(self, db_name: str = None):
+    def __init__(self, db_name: str = 'telegram_messages.db'):
         """
         Инициализация подключения к базе данных.
+        Использует базу данных из директории telethon.
         
         Args:
-            db_name: Имя файла базы данных (если None, используется общий путь)
+            db_name: Имя файла базы данных
         """
-        import os
-        if db_name is None:
-            # Используем путь к БД в директории flask_telethon (общая БД)
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            db_name = os.path.join(base_dir, 'flask_telethon', 'telegram_messages.db')
-        self.db_name = db_name
+        # Используем БД из директории telethon
+        current_dir = Path(__file__).parent.absolute()
+        project_root = current_dir.parent
+        telethon_dir = project_root / 'telethon'
+        db_path = telethon_dir / db_name
+        
+        self.db_name = str(db_path)
         self.conn: Optional[sqlite3.Connection] = None
-        logger.info(f"Использование базы данных: {os.path.abspath(self.db_name)}")
         self._init_database()
     
     def _init_database(self):
@@ -40,7 +44,7 @@ class Database:
             # Создаем таблицу с полем analyzed
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS messages (
-                    id INTEGER PRIMARY KEY,
+                    id INTEGER NOT NULL,
                     chat_id INTEGER NOT NULL,
                     sender TEXT,
                     text TEXT,

@@ -1,92 +1,133 @@
 # Проект сбора и анализа сообщений Telegram
 
-Проект состоит из двух компонентов:
-1. **Flask веб-интерфейс** (`flask_telethon/`) - для управления Telethon и выбора чатов
-2. **Telegram бот** (`bot/`) - для генерации выжимок по сообщениям
+Проект состоит из независимых модулей, работающих с общей базой данных:
+
+1. **Telethon модуль** (`telethon/`) - сбор сообщений из Telegram 24/7
+2. **WebApp модуль** (`webapp/`) - веб-интерфейс для управления настройками
+3. **Telegram бот** (отдельно) - отправка уведомлений по расписанию
+
+## Архитектура
+
+Все модули используют общую базу данных `telethon/telegram_messages.db`, но работают независимо друг от друга:
+
+- **Telethon** - собирает сообщения и читает настройки каналов из БД
+- **WebApp** - управляет настройками через веб-интерфейс
+- **Бот** - читает расписания из БД и отправляет уведомления
+
+Подробнее: [INTEGRATION.md](INTEGRATION.md)
 
 ## Быстрый старт
 
 ### 1. Установка зависимостей
 
-#### Flask приложение:
+#### Telethon модуль:
 ```bash
-cd flask_telethon
-python -m venv venv
-venv\Scripts\activate  # Windows
-# или
-source venv/bin/activate  # Linux/Mac
+cd telethon
 pip install -r requirements.txt
 ```
 
-#### Telegram бот:
+#### WebApp модуль:
 ```bash
-cd bot
-python -m venv venv
-venv\Scripts\activate  # Windows
-# или
-source venv/bin/activate  # Linux/Mac
+cd webapp
 pip install -r requirements.txt
 ```
 
 ### 2. Настройка
 
-#### Flask приложение:
-Создайте файл `flask_telethon/.env`:
-```env
-SECRET_KEY=your-secret-key-change-in-production
-```
+Создайте файл `.env` в корне проекта (или в соответствующих директориях):
 
-#### Telegram бот:
-Создайте файл `bot/.env`:
 ```env
-BOT_TOKEN=your_telegram_bot_token
-CLIENT_ID=your_gigachat_client_id
-CLIENT_SECRET=your_gigachat_client_secret
+# Для Telethon
+TELEGRAM_API_ID=your_api_id
+TELEGRAM_API_HASH=your_api_hash
+
+# Для WebApp (опционально)
+FLASK_SECRET_KEY=your_secret_key
+FLASK_PORT=5000
+
+# Для бота (отдельно)
+BOT_TOKEN=your_bot_token
 ```
 
 ### 3. Запуск
 
-#### Запуск Flask приложения:
+#### Запуск Telethon (сбор сообщений):
 ```bash
-cd flask_telethon
+cd telethon
+python main.py
+```
+
+При первом запуске потребуется авторизация в Telegram.
+
+#### Запуск WebApp (веб-интерфейс):
+```bash
+cd webapp
 python app.py
 ```
-Откройте браузер: http://127.0.0.1:5000
 
-#### Запуск Telegram бота:
+Или:
 ```bash
-cd bot
-python bot.py
+python webapp/run.py
 ```
+
+Откройте браузер: http://localhost:5000
+
+#### Запуск бота (отдельно):
+Бот запускается отдельно и читает расписания из БД.
 
 ## Важно
 
-- Оба проекта используют общую базу данных `telegram_messages.db`
-- Рекомендуется запускать оба проекта из одной директории
-- Сначала запустите Flask приложение и авторизуйтесь в Telegram
-- Затем запустите бота для генерации выжимок
+- ✅ Оба модуля используют общую базу данных `telethon/telegram_messages.db`
+- ✅ Модули работают независимо - можно запускать по отдельности
+- ✅ Изменения в webapp сразу применяются telethon (без перезапуска)
+- ✅ Telethon проверяет настройки каналов перед сохранением сообщений
 
 ## Структура проекта
 
 ```
 .
-├── flask_telethon/      # Flask веб-интерфейс
-│   ├── app.py          # Основное приложение
-│   ├── db.py           # Работа с БД
-│   ├── telethon_client.py  # Клиент Telethon
-│   ├── templates/      # HTML шаблоны
+├── telethon/              # Модуль сбора сообщений
+│   ├── main.py           # Точка входа
+│   ├── client.py          # Telethon клиент
+│   ├── db.py              # Работа с БД
+│   ├── telegram_messages.db  # Общая база данных
 │   └── requirements.txt
-├── bot/                # Telegram бот
-│   ├── bot.py          # Основной файл бота
-│   ├── db.py           # Работа с БД
-│   ├── gigachat_client.py  # Клиент GigaChat
+├── webapp/                # Веб-интерфейс управления
+│   ├── app.py             # Flask приложение
+│   ├── models.py          # Модели БД
+│   ├── templates/         # HTML шаблоны
+│   ├── static/            # CSS/JS файлы
 │   └── requirements.txt
-└── README.md           # Этот файл
+├── INTEGRATION.md         # Документация по интеграции
+└── README.md              # Этот файл
 ```
+
+## Функциональность
+
+### Telethon модуль
+- ✅ Подключение к Telegram через Telethon
+- ✅ Сбор всех входящих сообщений 24/7
+- ✅ Фильтрация по настройкам каналов из webapp
+- ✅ Автоматическое переподключение при разрыве
+
+### WebApp модуль
+- ✅ Управление каналами (добавление, удаление, включение/выключение)
+- ✅ Настройка расписаний уведомлений
+- ✅ Просмотр статистики сообщений
+- ✅ Адаптивный веб-интерфейс
 
 ## Документация
 
-Подробная документация для каждого компонента:
-- [Flask приложение](flask_telethon/README.md)
-- [Telegram бот](bot/README.md)
+- [Интеграция модулей](INTEGRATION.md) - как работают вместе telethon и webapp
+- [Telethon README](telethon/README.md) - документация telethon модуля
+- [WebApp README](webapp/README.md) - документация webapp модуля
 
+## Независимая работа
+
+Модули можно запускать независимо:
+
+- **Только Telethon**: собирает все сообщения (если каналы не настроены)
+- **Только WebApp**: управление настройками без сбора сообщений
+- **Оба вместе**: полный функционал с синхронизацией настроек
+
+Изменения в настройках через webapp применяются telethon автоматически без перезапуска.
